@@ -84,6 +84,13 @@ jobs:
           # Boot-time eviction (A4) still green with the refactor.
           docker run --rm -v "$PWD:/w:ro" alpine:3.20 sh /w/test/volume-evict.sh /w/start.sh expect-evict
 
+      - name: P3 — HLS window holds the longest viewer delay, muxer always on (red on frozen pre-P3 config, green here)
+        run: |
+          # test/mediamtx.before-p3.yml = mediamtx.yml at b2f96bb (8 segments, muxer on demand).
+          python3 -m pip install --quiet pyyaml
+          sh test/hls-window.sh test/mediamtx.before-p3.yml expect-short
+          sh test/hls-window.sh mediamtx.yml expect-window
+
       - name: R2 — acme.sh package exists on alpine 3.20
         run: docker run --rm alpine:3.20 sh -c 'apk add -q --no-cache acme.sh >/dev/null && acme.sh --version | head -2'
 

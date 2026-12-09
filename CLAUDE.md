@@ -27,7 +27,7 @@ Couche **ingest + diffusion vidéo** du produit ARObase LIVE (live shopping de d
 | Port | Protocole | Exposé | Note |
 |---|---|---|---|
 | `1935` | RTMP ingest | public (Railway TCP proxy) | OBS push `rtmp://host/live/<stream_key>` |
-| `8889` | HLS | interne (proxifié par nginx) | `hlsSegmentCount: 8`, `hlsSegmentDuration: 1s`, `hlsAllowOrigins: ['*']` |
+| `8889` | HLS | interne (proxifié par nginx) | `hlsSegmentCount: 120`, `hlsSegmentDuration: 1s`, `hlsAlwaysRemux: yes`, `hlsAllowOrigins: ['*']` |
 | `9998` | Playback/replay | interne (proxy nginx `/replay/`) | mux MP4 progressif on-the-fly |
 | `9997` | API REST MediaMTX | **localhost only** | `apiAddress: 127.0.0.1:9997` (F7) — non joignable de l'extérieur |
 | `8888` | nginx public | public | route `/` → HLS, `/replay/` → :9998, `/playback/` → fichiers recordings |
@@ -80,6 +80,6 @@ docker run -p 8888:8888 -p 1935:1935 \
 ## 8. Gotchas
 
 - **B-frames cassent le muxing** HLS depuis OBS → encoder OBS sans B-frames (mémoire `feedback_obs_mediamtx_gotchas`).
-- `hlsSegmentCount: 8` (8 s de buffer) : ne pas redescendre à 3 — provoquait des freezes viewers (404 sur segments déjà purgés).
+- `hlsSegmentCount: 120` (au moins 120 s gardées, P3 du 09/12) : les spectateurs d'un show piloté par le moteur jouent jusqu'à 90 s derrière le direct (`shows.viewer_delay_s`, borne de S17-1 côté arobase-live) + 10 s de dérive. Ne pas descendre sous 100 s de fenêtre ; agrandir la fenêtre AVANT de monter la borne. `hlsAlwaysRemux: yes` : fenêtre pleine dès l'arrivée du premier spectateur. (Historique : 3 segments provoquaient des freezes, 404 sur segments purgés.) Mémoire MediaMTX à mesurer en répétition.
 - Plusieurs shows d'une même marque **partagent le `stream_key`** → le backend choisit la session replay la plus proche de la date du show.
 - MediaMTX **1.19.1** est **pinné** dans le Dockerfile (`ARG MEDIAMTX_VERSION`) — vérifier les CVE + les dépréciations de config (`mediamtx --help`, ou lancer le binaire sur la config et lire les `WAR`) avant tout bump. La config a déjà migré aux clés 1.19 (`hlsAllowOrigins`, `pathDefaults.record*`).
