@@ -44,14 +44,20 @@ hls: yes
 hlsAddress: :8889
 hlsAllowOrigins: ['*']
 hlsVariant: mpegts
-# 8 × 1s = 8s buffer kept on the server. The previous 3 × 1s = 3s buffer caused
-# viewers to freeze whenever their player drifted >3s behind — every recovered
-# network hiccup made the player request segments MediaMTX had already deleted,
-# producing seg14.ts/seg17.ts 404s and a stuck video. 8s is the standard
-# tradeoff: low enough to stay near-live, large enough to absorb routine
-# packet jitter without 404s.
-hlsSegmentCount: 8
+# Window kept on the server: 120 segments of at least 1 s (a segment ends on a
+# keyframe: 2 s segments with a 2 s keyframe interval), so at least 120 s.
+# Engine-driven shows (mission intégration P3, 09/12): viewers play up to 90 s
+# behind live (shows.viewer_delay_s, bound of S17-1) and drift up to 10 s more
+# before the player recatches: 100 s < 120 s. Raise this window BEFORE raising
+# that bound. Players near live are unaffected (they start at the edge); the
+# old 3-segment window made drifting players request deleted segments (404s,
+# stuck video), a longer window only removes that risk further.
+hlsSegmentCount: 120
 hlsSegmentDuration: 1s
+# Remux every published stream to HLS even with no reader: the window is full
+# when the first viewer opens the page. Without it the muxer starts on the first
+# request and a delayed viewer waits the whole delay in front of a black screen.
+hlsAlwaysRemux: yes
 
 # RTMP input
 rtmp: yes
