@@ -30,7 +30,7 @@ authInternalUsers:
     ips: []
     permissions:
       - action: publish
-  # __BRAND_PUBLISHERS__ (start.sh: one user per key of STREAM_PUBLISH_KEYS)
+  # __BRAND_PUBLISHERS__ (start.sh: one user per key of STREAM_PUBLISH_KEYS, plus usine-test)
   - user: any
     pass:
     ips: ['127.0.0.1', '::1']
@@ -118,6 +118,17 @@ paths:
   "~^live/(liveA|liveB|liveC)$":
     source: publisher
     record: no
+  # Chemin de TEST de l'usine (15/12) : jamais sous live/, donc jamais une clé
+  # de marque. Seul l'utilisateur usine-test y publie (start.sh, à partir de
+  # STREAM_TEST_PUBLISH_HASH), en plus du publisher historique. Pas
+  # d'enregistrement, et aucun webhook vers arobase-live : une chaîne vide
+  # remplace le hook de pathDefaults (doc 1.19.1 : « Any setting in
+  # "pathDefaults" can be overridden here »), donc ni Replay ni e-mail.
+  test/usine:
+    source: publisher
+    record: no
+    runOnReady: ""
+    runOnNotReady: ""
   # Any other path (brand keys): recorded, as before.
   all_others:
     source: publisher

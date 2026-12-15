@@ -72,6 +72,28 @@ brand_publishers() {
   done
 }
 
+# Chemin de TEST de l'usine (15/12) : test/usine, jamais sous live/, donc jamais
+# une clé de marque. STREAM_TEST_PUBLISH_HASH = base64 du sha256 du mot de passe,
+# le format haché de MediaMTX : Railway n'a jamais le mot de passe en clair.
+# Absente → pas d'utilisateur usine-test. Invalide → pas d'utilisateur, et une
+# ligne de log sans la valeur. Indépendant de STREAM_PUBLISH_MASTER.
+# Le `case` refuse tout caractère hors base64, retour à la ligne compris : la
+# valeur ne peut pas injecter de YAML.
+test_publisher() {
+  _h=${STREAM_TEST_PUBLISH_HASH:-}
+  [ -n "$_h" ] || return 0
+  _body=${_h%=}
+  case "$_body" in
+    *[!A-Za-z0-9+/]*) _body= ;;
+  esac
+  if [ "${#_h}" -ne 44 ] || [ "${#_body}" -ne 43 ]; then
+    echo "[start.sh] STREAM_TEST_PUBLISH_HASH invalide (attendu : base64 du sha256, 44 caractères) : usine-test non créé" >&2
+    return 0
+  fi
+  printf '  - user: usine-test\n    pass: sha256:%s\n    ips: []\n    permissions:\n      - action: publish\n        path: test/usine\n' "$_h"
+  echo "[start.sh] usine-test : publication autorisée sur test/usine uniquement" >&2
+}
+
 # RTMPS (R2) : certificat Let's Encrypt de STREAM_TLS_DOMAIN par défi DNS-01
 # Cloudflare (CF_Token, CF_Zone_ID). RTMPS s'AJOUTE au RTMP en clair
 # (rtmpEncryption optional). Règles :
@@ -136,7 +158,7 @@ echo "[start.sh] RTMPS: rtmpEncryption=$RTMP_ENCRYPTION (domain $TLS_DOMAIN, cer
 
 RUNTIME_CONFIG=${RUNTIME_CONFIG:-/tmp/mediamtx.runtime.yml}
 PUBLISHERS_FILE=$(mktemp)
-brand_publishers > "$PUBLISHERS_FILE"
+{ brand_publishers; test_publisher; } > "$PUBLISHERS_FILE"
 sed -e "s|__STREAM_PUBLISH_PASSWORD__|${LEGACY_PASS}|g" \
     -e "s|__RTMP_ENCRYPTION__|${RTMP_ENCRYPTION}|g" \
     -e "s|__TLS_DIR__|${TLS_DIR}|g" \
