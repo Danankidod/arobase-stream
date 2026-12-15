@@ -91,6 +91,35 @@ jobs:
           sh test/hls-window.sh test/mediamtx.before-p3.yml expect-short
           sh test/hls-window.sh mediamtx.yml expect-window
 
+      - name: Usine — usine-test généré par start.sh sous busybox (hash valide, absent, invalide)
+        run: |
+          docker run --rm -v "$PWD:/w:ro" alpine:3.20 sh -euc '
+            apk add -q --no-cache openssl >/dev/null
+            mkdir -p /tmp/bin && printf "#!/bin/sh\nexit 0\n" > /tmp/bin/nginx && cp /tmp/bin/nginx /tmp/bin/mediamtx && chmod +x /tmp/bin/*
+            H=$(printf %s ci-usine | openssl dgst -sha256 -binary | openssl base64 -A)
+            gen() { env PATH=/tmp/bin:$PATH STREAM_PUBLISH_PASSWORD=ci0123 MEDIAMTX_CONFIG=/w/mediamtx.yml RUNTIME_CONFIG=/tmp/rt.yml "$@" sh /w/start.sh > /tmp/log 2>&1; }
+            gen STREAM_TEST_PUBLISH_HASH="$H"
+            test "$(grep -c "user: usine-test" /tmp/rt.yml)" -eq 1
+            grep -q -F "pass: sha256:$H" /tmp/rt.yml
+            test "$(grep -c "        path: test/usine" /tmp/rt.yml)" -eq 1
+            gen
+            test "$(grep -c "user: usine-test" /tmp/rt.yml)" -eq 0
+            gen STREAM_TEST_PUBLISH_HASH="$(printf "%s\n  - user: injecte-zz9" "$H")"
+            test "$(grep -c "user: usine-test" /tmp/rt.yml)" -eq 0
+            test "$(grep -c "injecte-zz9" /tmp/rt.yml)" -eq 0
+            grep -q "STREAM_TEST_PUBLISH_HASH invalide" /tmp/log
+            test "$(grep -c -F "$H" /tmp/log)" -eq 0
+            echo "usine-test sous busybox : OK"'
+
+      - name: Usine — chemin de test test/usine (rouge sur la config figée d'avant, vert ici)
+        run: |
+          # test/mediamtx.before-usine.yml et test/start.before-usine.sh = 7e3d8a1, sans chemin de test.
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          wget -q -O /tmp/mtx.tgz https://github.com/bluenviron/mediamtx/releases/download/v1.19.1/mediamtx_v1.19.1_linux_amd64.tar.gz
+          tar -xzf /tmp/mtx.tgz -C /tmp mediamtx
+          MEDIAMTX_BIN=/tmp/mediamtx sh test/test-publisher.sh test/mediamtx.before-usine.yml test/start.before-usine.sh expect-missing
+          MEDIAMTX_BIN=/tmp/mediamtx sh test/test-publisher.sh mediamtx.yml start.sh expect-dedicated
+
       - name: R2 — acme.sh package exists on alpine 3.20
         run: docker run --rm alpine:3.20 sh -c 'apk add -q --no-cache acme.sh >/dev/null && acme.sh --version | head -2'
 
