@@ -31,6 +31,17 @@ Note-les : tu en as besoin sur **deux** services Railway.
 |---|---|---|
 | `STREAM_PUBLISH_PASSWORD` | mot de passe généré (étape 1) | `start.sh` **refuse de booter** (fail loud) |
 | `STREAM_WEBHOOK_SECRET` | secret webhook généré (étape 1) | header webhook vide → backend renvoie 403 → pas de passage en Replay |
+| `STREAM_TEST_PUBLISH_HASH` (optionnelle, 15/12) | **hash** du mot de passe de l'utilisateur `usine-test` : base64 du sha256, 44 caractères. Jamais le mot de passe en clair | pas d'utilisateur `usine-test` : personne ne publie sur `test/usine` hormis `publisher`. Valeur invalide → idem, et une ligne de log sans la valeur |
+
+**Chemin de test de l'usine** (`test/usine`, 15/12) : jamais sous `live/`, donc jamais la clé d'une marque. L'utilisateur `usine-test` n'a qu'une permission, `publish` sur `test/usine`. Le chemin n'est pas enregistré et ne déclenche aucun webhook (ni Replay ni e-mail). Sa lecture HLS est anonyme, comme les autres chemins. Preuve : `test/test-publisher.sh` (6 cas).
+
+```bash
+# Le mot de passe en clair ne quitte pas le fichier local (dossier 700, fichier 600, hors dépôt).
+# Seul son hash va sur Railway, par stdin : il n'apparaît ni dans la ligne de commande ni dans l'historique.
+. <fichier local> && printf '%s' "$STREAM_TEST_PUBLISH_PASS" | openssl dgst -sha256 -binary | openssl base64 -A \
+  | railway variable set STREAM_TEST_PUBLISH_HASH --stdin -s <service stream> -e production
+# Révocation : supprimer la variable (railway variable delete STREAM_TEST_PUBLISH_HASH …) puis redéployer.
+```
 
 ### Service **live** (backend, repo arobase-live)
 | Variable | Valeur | Effet si désaligné |

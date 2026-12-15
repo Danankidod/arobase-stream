@@ -26,7 +26,7 @@ Couche **ingest + diffusion vidéo** du produit ARObase LIVE (live shopping de d
 
 | Port | Protocole | Exposé | Note |
 |---|---|---|---|
-| `1935` | RTMP ingest | public (Railway TCP proxy) | OBS push `rtmp://host/live/<stream_key>` |
+| `1935` | RTMP ingest | public (Railway TCP proxy) | OBS push `rtmp://host/live/<stream_key>` ; usine : `test/usine` (utilisateur `usine-test`, §7) |
 | `8889` | HLS | interne (proxifié par nginx) | `hlsSegmentCount: 120`, `hlsSegmentDuration: 1s`, `hlsAlwaysRemux: yes`, `hlsAllowOrigins: ['*']` |
 | `9998` | Playback/replay | interne (proxy nginx `/replay/`) | mux MP4 progressif on-the-fly |
 | `9997` | API REST MediaMTX | **localhost only** | `apiAddress: 127.0.0.1:9997` (F7) — non joignable de l'extérieur |
@@ -72,6 +72,8 @@ docker run -p 8888:8888 -p 1935:1935 \
 - ✅ **F18** MediaMTX **1.9.3 → 1.19.1** (fixes hook-injection 1.18.1, directory-traversal 1.17.1, anti-brute-force auth 1.19.1). Config migrée (`hlsAllowOrigins`, `pathDefaults.record*`) + MoQ off.
 
 **Variables d'env requises au déploiement** : `STREAM_PUBLISH_PASSWORD` (alphanumérique, ex. `openssl rand -hex 24`) et `STREAM_WEBHOOK_SECRET`. Sans `STREAM_PUBLISH_PASSWORD`, `start.sh` **refuse de démarrer** (fail loud volontaire).
+
+**Chemin de test de l'usine (15/12)** : `test/usine`, jamais sous `live/` (donc jamais la clé d'une marque), `record: no`, aucun webhook (`runOnReady: ""` et `runOnNotReady: ""` remplacent les hooks de `pathDefaults`). Seul l'utilisateur `usine-test` y publie, en plus de `publisher`. `start.sh` le crée à partir de la variable optionnelle `STREAM_TEST_PUBLISH_HASH`, qui contient le **hash** du mot de passe (base64 du sha256, le format `sha256:` de MediaMTX) et jamais le mot de passe en clair. Variable absente → pas d'utilisateur ; valeur invalide → pas d'utilisateur et une ligne de log sans la valeur (le `case` refuse tout caractère hors base64, retour à la ligne compris : pas d'injection YAML). Pose : par `railway variable set STREAM_TEST_PUBLISH_HASH --stdin` (voir `DEPLOY.md`). Test : `test/test-publisher.sh` (6 cas, rouge sur la config figée d'avant, vert ici). OBS ou ffmpeg : `rtmp://<host>:<port>/test/usine?user=usine-test&pass=<mot de passe>`.
 
 **⚠️ Coordination déploiement** : activer l'auth RTMP **casse l'ingest OBS tant qu'OBS n'est pas reconfiguré** avec `?user=publisher&pass=<password>` dans la clé. Déployer + reconfigurer OBS **ensemble** et **tester sur un stream de répétition** avant un vrai défilé.
 
